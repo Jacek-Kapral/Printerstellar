@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Sockets;
+using Printerstellar.Services;
 
 namespace Printerstellar;
 
 public partial class MainForm : Form
 {
     private string? _selectedDriverModel;
+    private readonly InfParserService _infParser = new();
 
     public MainForm()
     {
@@ -54,7 +56,38 @@ public partial class MainForm : Form
             return;
         }
 
-        SetStatus($"Validation OK. IP={ip}, Driver={Path.GetFileName(driverPath)}", isError: false);
+                // 4. Parsuj INF i wybierz model
+        var models = _infParser.GetPrinterModels(driverPath);
+        if (models.Count == 0)
+        {
+            SetStatus("ERROR: No printer models found in INF file.", isError: true);
+            return;
+        }
+
+        string selectedModel;
+        if (models.Count == 1)
+        {
+            selectedModel = models[0];
+        }
+        else
+        {
+            // Na razie prosty wybór przez MessageBox — potem zrobimy ModelSelectionForm
+            using var picker = new ModelSelectionForm(models);
+            if (picker.ShowDialog(this) != DialogResult.OK)
+            {
+                SetStatus("Cancelled.", isError: false);
+                return;
+            }
+            selectedModel = picker.SelectedModel;
+        }
+
+        _selectedDriverModel = selectedModel;
+
+        // 5. Jeśli checkbox zaznaczony — wpisz model jako nazwę drukarki
+        if (checkBoxUseModelAsName.Checked)
+            textBoxPrinterName.Text = selectedModel;
+
+        SetStatus($"Validation OK. IP={ip}, Model={selectedModel}, Driver={Path.GetFileName(driverPath)}", isError: false);
     }
 
     private void checkBoxUseModelAsName_CheckedChanged(object? sender, EventArgs e)
