@@ -187,7 +187,7 @@ If multiple applicable printer models are found, show a separate selection dialo
 | ( ) HP LaserJet Pro M405                     |
 | ( ) HP LaserJet Enterprise M406              |
 |                                              |
-|                         [ Cancel ] [ OK ]     |
+|                         [ Cancel ] [ OK ]    |
 +----------------------------------------------+
 ```
 
