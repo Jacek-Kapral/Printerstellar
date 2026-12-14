@@ -17,7 +17,7 @@
 ```
         Universal Network Printer Installer
 
-				By Kapral
+					By Kapral
 				
 
 Printerstaller - cosmically easy network printer installer
