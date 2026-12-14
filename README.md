@@ -20,6 +20,6 @@
 					By Kapral
 				
 
-Printerstaller - cosmically easy network printer installer
+Printerstaller - co(s)mically easy network printer installer
 
 
