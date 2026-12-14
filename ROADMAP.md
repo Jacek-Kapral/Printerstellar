@@ -19,7 +19,7 @@
 				
 
 		
-# PrinterInstaller — Roadmap
+# Printerstellar — Roadmap
 
 A small Windows utility for quickly installing network printers from a driver `.inf` file.
 
