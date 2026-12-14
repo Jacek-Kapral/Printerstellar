@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Printerstellar/Printerstellar.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Printerstellar.Tests/Printerstellar.Tests.csproj" />
+  </Folder>
+</Solution>
