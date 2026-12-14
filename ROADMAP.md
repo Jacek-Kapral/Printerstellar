@@ -109,10 +109,10 @@ Proposed layout:
 | [ 192.168.1.123                            ]   |
 |                                                |
 | Printer Name:                                  |
-| [ Accounting - Color Printer               ]  |
+| [ Accounting - Color Printer               ]   |
 |                                                |
 | Driver (.INF):                                 |
-| [ C:\Drivers\Printer\driver.inf           ] |
+| [ C:\Drivers\Printer\driver.inf           ]    |
 |                              [ Browse... ]     |
 |                                                |
 | [ ] Automatically use selected driver model    |
