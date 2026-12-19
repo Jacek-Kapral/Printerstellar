@@ -1,0 +1,7 @@
+[Manufacturer]
+"Test"=TestModels,NTamd64
+
+[TestModels.NTamd64]
+"Test LaserJet 1000"=Test_1000,USBPRINT\TEST_1000
+"Test LaserJet 2000"=Test_2000,USBPRINT\TEST_2000
+"Test LaserJet 3000"=Test_3000,USBPRINT\TEST_3000
