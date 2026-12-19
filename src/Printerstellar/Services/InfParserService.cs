@@ -23,12 +23,12 @@ public class InfParserService
         if (manufacturerLineIndex < 0)
             return Array.Empty<string>();
 
-        // 2. Zbierz nazwy sekcji modeli (np. "HP.NTamd64")
+        // 2. Zbierz nazwy sekcji modeli (np. "TestModels")
         var modelSectionNames = new List<string>();
         for (var i = manufacturerLineIndex + 1; i < lines.Length; i++)
         {
             var line = lines[i].Trim();
-            if (line.StartsWith("[")) break; // koniec sekcji
+            if (line.StartsWith("[")) break;
             if (string.IsNullOrEmpty(line) || line.StartsWith(";")) continue;
 
             var eq = line.IndexOf('=');
@@ -40,24 +40,25 @@ public class InfParserService
                 modelSectionNames.Add(firstToken);
         }
 
-        // 3. Dla każdej sekcji modeli — wyciągnij nazwy z cudzysłowów
+        // 3. Dla każdej sekcji modeli — znajdź wszystkie warianty ([TestModels],
+        //    [TestModels.NTamd64], [TestModels.NTx86], itd.) i wyciągnij nazwy z cudzysłowów
         foreach (var sectionName in modelSectionNames)
         {
-            var sectionLine = FindSection(lines, sectionName);
-            if (sectionLine < 0) continue;
-
-            for (var i = sectionLine + 1; i < lines.Length; i++)
+            foreach (var sectionLine in FindSectionsByPrefix(lines, sectionName))
             {
-                var line = lines[i].Trim();
-                if (line.StartsWith("[")) break;
-                if (string.IsNullOrEmpty(line) || line.StartsWith(";")) continue;
-
-                var match = QuotedStringRegex.Match(line);
-                if (match.Success)
+                for (var i = sectionLine + 1; i < lines.Length; i++)
                 {
-                    var modelName = match.Groups[1].Value.Trim();
-                    if (seen.Add(modelName))
-                        models.Add(modelName);
+                    var line = lines[i].Trim();
+                    if (line.StartsWith("[")) break;
+                    if (string.IsNullOrEmpty(line) || line.StartsWith(";")) continue;
+
+                    var match = QuotedStringRegex.Match(line);
+                    if (match.Success)
+                    {
+                        var modelName = match.Groups[1].Value.Trim();
+                        if (seen.Add(modelName))
+                            models.Add(modelName);
+                    }
                 }
             }
         }
@@ -74,5 +75,20 @@ public class InfParserService
                 return i;
         }
         return -1;
+    }
+
+    private static IEnumerable<int> FindSectionsByPrefix(string[] lines, string sectionPrefix)
+    {
+        var prefixWithDot = $"[{sectionPrefix}.";
+        var exactHeader = $"[{sectionPrefix}]";
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var trimmed = lines[i].Trim();
+            if (trimmed.Equals(exactHeader, StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith(prefixWithDot, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return i;
+            }
+        }
     }
 }
