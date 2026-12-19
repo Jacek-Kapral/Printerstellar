@@ -7,7 +7,9 @@ namespace Printerstellar;
 public partial class MainForm : Form
 {
     private string? _selectedDriverModel;
+    private string? _printerNameBeforeAutoFill;
     private readonly InfParserService _infParser = new();
+    
 
     public MainForm()
     {
@@ -87,20 +89,34 @@ public partial class MainForm : Form
 
         // 5. Jeśli checkbox zaznaczony — wpisz model jako nazwę drukarki
         if (checkBoxUseModelAsName.Checked)
+        {
+            // Zapamiętaj tylko raz (żeby nie nadpisać oryginalnej nazwy przy kolejnych wyborach)
+            if (_printerNameBeforeAutoFill == null)
+                _printerNameBeforeAutoFill = textBoxPrinterName.Text;
             textBoxPrinterName.Text = selectedModel;
+        }
 
         SetStatus($"Validation OK. IP={ip}, Model={selectedModel}, Driver={Path.GetFileName(driverPath)}", isError: false);
     }
 
-    private void checkBoxUseModelAsName_CheckedChanged(object? sender, EventArgs e)
+private void checkBoxUseModelAsName_CheckedChanged(object? sender, EventArgs e)
+{
+    if (checkBoxUseModelAsName.Checked)
     {
-        // 2.4.1: prosta wersja — zaznaczenie wpisuje aktualnie wybrany model.
-        // Zapamiętywanie starej nazwy i przywracanie — w 2.4.2.
-        if (checkBoxUseModelAsName.Checked && !string.IsNullOrEmpty(_selectedDriverModel))
-        {
+        // Zapamiętaj, co użytkownik miał wpisane, zanim nadpiszemy
+        _printerNameBeforeAutoFill = textBoxPrinterName.Text;
+
+        if (!string.IsNullOrEmpty(_selectedDriverModel))
             textBoxPrinterName.Text = _selectedDriverModel;
-        }
     }
+    else
+    {
+        // Przywróć poprzednią nazwę (jeśli była)
+        if (_printerNameBeforeAutoFill != null)
+            textBoxPrinterName.Text = _printerNameBeforeAutoFill;
+        _printerNameBeforeAutoFill = null;
+    }
+}
 
     private void SetStatus(string message, bool isError)
     {
