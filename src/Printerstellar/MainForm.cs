@@ -8,8 +8,8 @@ public partial class MainForm : Form
 {
     private string? _selectedDriverModel;
     private string? _printerNameBeforeAutoFill;
+    private bool _isAutoFilling;
     private readonly InfParserService _infParser = new();
-    
 
     public MainForm()
     {
@@ -17,6 +17,7 @@ public partial class MainForm : Form
         buttonBrowse.Click += buttonBrowse_Click;
         buttonInstall.Click += buttonInstall_Click;
         checkBoxUseModelAsName.CheckedChanged += checkBoxUseModelAsName_CheckedChanged;
+        textBoxPrinterName.TextChanged += textBoxPrinterName_TextChanged;
     }
 
     private void buttonBrowse_Click(object? sender, EventArgs e)
@@ -93,30 +94,76 @@ public partial class MainForm : Form
             // Zapamiętaj tylko raz (żeby nie nadpisać oryginalnej nazwy przy kolejnych wyborach)
             if (_printerNameBeforeAutoFill == null)
                 _printerNameBeforeAutoFill = textBoxPrinterName.Text;
-            textBoxPrinterName.Text = selectedModel;
+
+            _isAutoFilling = true;
+            try
+            {
+                textBoxPrinterName.Text = selectedModel;
+            }
+            finally
+            {
+                _isAutoFilling = false;
+            }
         }
 
         SetStatus($"Validation OK. IP={ip}, Model={selectedModel}, Driver={Path.GetFileName(driverPath)}", isError: false);
     }
 
-private void checkBoxUseModelAsName_CheckedChanged(object? sender, EventArgs e)
-{
-    if (checkBoxUseModelAsName.Checked)
+    private void checkBoxUseModelAsName_CheckedChanged(object? sender, EventArgs e)
     {
-        // Zapamiętaj, co użytkownik miał wpisane, zanim nadpiszemy
-        _printerNameBeforeAutoFill = textBoxPrinterName.Text;
+        if (checkBoxUseModelAsName.Checked)
+        {
+            // Zapamiętaj, co użytkownik miał wpisane, zanim nadpiszemy
+            _printerNameBeforeAutoFill = textBoxPrinterName.Text;
 
-        if (!string.IsNullOrEmpty(_selectedDriverModel))
-            textBoxPrinterName.Text = _selectedDriverModel;
+            if (!string.IsNullOrEmpty(_selectedDriverModel))
+            {
+                _isAutoFilling = true;
+                try
+                {
+                    textBoxPrinterName.Text = _selectedDriverModel;
+                }
+                finally
+                {
+                    _isAutoFilling = false;
+                }
+            }
+        }
+        else
+        {
+            // Przywróć poprzednią nazwę (jeśli była)
+            if (_printerNameBeforeAutoFill != null)
+            {
+                _isAutoFilling = true;
+                try
+                {
+                    textBoxPrinterName.Text = _printerNameBeforeAutoFill;
+                }
+                finally
+                {
+                    _isAutoFilling = false;
+                }
+            }
+            _printerNameBeforeAutoFill = null;
+        }
     }
-    else
+
+    private void textBoxPrinterName_TextChanged(object? sender, EventArgs e)
     {
-        // Przywróć poprzednią nazwę (jeśli była)
-        if (_printerNameBeforeAutoFill != null)
-            textBoxPrinterName.Text = _printerNameBeforeAutoFill;
-        _printerNameBeforeAutoFill = null;
+        // Jeśli program sam zmienia tekst (auto-fill), ignorujemy
+        if (_isAutoFilling)
+            return;
+
+        // Jeśli użytkownik ręcznie edytuje nazwę przy zaznaczonym checkboxie,
+        // to znaczy, że chce własną nazwę — odznacz checkbox.
+        if (checkBoxUseModelAsName.Checked)
+        {
+            checkBoxUseModelAsName.CheckedChanged -= checkBoxUseModelAsName_CheckedChanged;
+            checkBoxUseModelAsName.Checked = false;
+            checkBoxUseModelAsName.CheckedChanged += checkBoxUseModelAsName_CheckedChanged;
+            _printerNameBeforeAutoFill = null;
+        }
     }
-}
 
     private void SetStatus(string message, bool isError)
     {
