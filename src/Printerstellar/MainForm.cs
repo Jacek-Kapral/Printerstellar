@@ -34,6 +34,7 @@ public partial class MainForm : Form
 
     private void buttonInstall_Click(object? sender, EventArgs e)
     {
+        // 1. Walidacja IP
         var ipText = textBoxIp.Text.Trim();
         if (!IPAddress.TryParse(ipText, out var ip) ||
             ip.AddressFamily != AddressFamily.InterNetwork)
@@ -42,6 +43,7 @@ public partial class MainForm : Form
             return;
         }
 
+        // 2. Walidacja INF
         var driverPath = textBoxDriver.Text.Trim();
         if (string.IsNullOrEmpty(driverPath) || !File.Exists(driverPath))
         {
@@ -49,6 +51,7 @@ public partial class MainForm : Form
             return;
         }
 
+        // 3. Walidacja nazwy
         var printerName = textBoxPrinterName.Text.Trim();
         if (string.IsNullOrEmpty(printerName) && !checkBoxUseModelAsName.Checked)
         {
@@ -56,7 +59,7 @@ public partial class MainForm : Form
             return;
         }
 
-                // 4. Parsuj INF i wybierz model
+        // 4. Parsuj INF i wybierz model
         var models = _infParser.GetPrinterModels(driverPath);
         if (models.Count == 0)
         {
@@ -71,7 +74,6 @@ public partial class MainForm : Form
         }
         else
         {
-            // Na razie prosty wybór przez MessageBox — potem zrobimy ModelSelectionForm
             using var picker = new ModelSelectionForm(models);
             if (picker.ShowDialog(this) != DialogResult.OK)
             {
@@ -92,7 +94,12 @@ public partial class MainForm : Form
 
     private void checkBoxUseModelAsName_CheckedChanged(object? sender, EventArgs e)
     {
-        // Logika przyjdzie z parserem INF — na razie no-op
+        // 2.4.1: prosta wersja — zaznaczenie wpisuje aktualnie wybrany model.
+        // Zapamiętywanie starej nazwy i przywracanie — w 2.4.2.
+        if (checkBoxUseModelAsName.Checked && !string.IsNullOrEmpty(_selectedDriverModel))
+        {
+            textBoxPrinterName.Text = _selectedDriverModel;
+        }
     }
 
     private void SetStatus(string message, bool isError)
