@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Printerstellar.Native;
 using Printerstellar.Services;
 
 namespace Printerstellar;
@@ -18,6 +20,8 @@ public partial class MainForm : Form
         buttonInstall.Click += buttonInstall_Click;
         checkBoxUseModelAsName.CheckedChanged += checkBoxUseModelAsName_CheckedChanged;
         textBoxPrinterName.TextChanged += textBoxPrinterName_TextChanged;
+        buttonTestCreatePort.Click += buttonTestCreatePort_Click;
+        buttonTestListPorts.Click += buttonTestListPorts_Click;
     }
 
     private void buttonBrowse_Click(object? sender, EventArgs e)
@@ -36,15 +40,11 @@ public partial class MainForm : Form
         }
     }
 
-    /// <summary>
-    /// Parsuje aktualnie wybrany plik INF, pozwala wybrać model
-    /// i aktualizuje pole Printer Name zgodnie z regułami.
-    /// </summary>
     private void LoadModelsFromDriver()
     {
         var driverPath = textBoxDriver.Text.Trim();
         if (string.IsNullOrEmpty(driverPath) || !File.Exists(driverPath))
-            return; // brak pliku — nic nie robimy (status pokaże błąd przy Install)
+            return;
 
         var models = _infParser.GetPrinterModels(driverPath);
         if (models.Count == 0)
@@ -72,10 +72,6 @@ public partial class MainForm : Form
 
         _selectedDriverModel = selectedModel;
 
-        // Aktualizacja pola Printer Name wg reguł:
-        // 1. Checkbox zaznaczony → wpisz model (z zapamiętaniem starej wartości)
-        // 2. Checkbox odznaczony, pole puste → wpisz model jako propozycję
-        // 3. Checkbox odznaczony, pole niepuste → zostaw (użytkownik już wpisał)
         if (checkBoxUseModelAsName.Checked)
         {
             if (_printerNameBeforeAutoFill == null)
@@ -92,7 +88,6 @@ public partial class MainForm : Form
 
     private void buttonInstall_Click(object? sender, EventArgs e)
     {
-        // 1. Walidacja IP
         var ipText = textBoxIp.Text.Trim();
         if (!IPAddress.TryParse(ipText, out var ip) ||
             ip.AddressFamily != AddressFamily.InterNetwork)
@@ -101,7 +96,6 @@ public partial class MainForm : Form
             return;
         }
 
-        // 2. Walidacja INF
         var driverPath = textBoxDriver.Text.Trim();
         if (string.IsNullOrEmpty(driverPath) || !File.Exists(driverPath))
         {
@@ -109,14 +103,12 @@ public partial class MainForm : Form
             return;
         }
 
-        // 3. Model musi być już wybrany (przez LoadModelsFromDriver)
         if (string.IsNullOrEmpty(_selectedDriverModel))
         {
             SetStatus("ERROR: No driver model selected. Choose an INF file first.", isError: true);
             return;
         }
 
-        // 4. Walidacja nazwy
         var printerName = textBoxPrinterName.Text.Trim();
         if (string.IsNullOrEmpty(printerName))
         {
@@ -124,7 +116,6 @@ public partial class MainForm : Form
             return;
         }
 
-        // 5. Wszystko OK — na razie tylko status (prawdziwa instalacja w Kroku 3)
         SetStatus($"Validation OK. IP={ip}, Model={_selectedDriverModel}, Name={printerName}, Driver={Path.GetFileName(driverPath)}", isError: false);
     }
 
@@ -159,10 +150,6 @@ public partial class MainForm : Form
         }
     }
 
-    /// <summary>
-    /// Ustawia tekst pola Printer Name z pominięciem logiki TextChanged
-    /// (auto-fill nie powinien odznaczać checkboxa).
-    /// </summary>
     private void SetPrinterNameText(string text)
     {
         _isAutoFilling = true;
@@ -173,6 +160,121 @@ public partial class MainForm : Form
         finally
         {
             _isAutoFilling = false;
+        }
+    }
+
+    private void buttonTestCreatePort_Click(object? sender, EventArgs e)
+    {
+        var portName = "IP_192.168.1.200";
+        var ipAddress = "192.168.1.200";
+
+        var defaults = new PrintSpoolerNative.PRINTER_DEFAULTS
+        {
+            pDatatype = IntPtr.Zero,
+            pDevMode = IntPtr.Zero,
+            DesiredAccess = PrintSpoolerNative.SERVER_ACCESS_ADMINISTER
+        };
+
+        if (!PrintSpoolerNative.OpenPrinter(
+                ",XcvMonitor " + PrintSpoolerNative.StandardTcpIpMonitor,
+                out var hXcv,
+                ref defaults))
+        {
+            var error = Marshal.GetLastWin32Error();
+            SetStatus($"TEST: OpenPrinter FAILED. Error={error} (0x{error:X})", isError: true);
+            return;
+        }
+
+        try
+        {
+            var portData = new PrintSpoolerNative.PORT_DATA_1
+            {
+                sztPortName = portName,
+                dwVersion = 1,
+                dwProtocol = PrintSpoolerNative.PROTOCOL_RAWTCP_TYPE,
+                cbSize = (uint)Marshal.SizeOf<PrintSpoolerNative.PORT_DATA_1>(),
+                dwReserved = 0,
+                sztHostAddress = ipAddress,
+                sztSNMPCommunity = "public",
+                dwDoubleSpool = 0,
+                sztQueue = "",
+                sztIPAddress = ipAddress,
+                Reserved = new byte[540],
+                dwPortNumber = 9100,
+                dwSNMPEnabled = 1,
+                dwSNMPDevIndex = 1
+            };
+
+            var size = (uint)Marshal.SizeOf<PrintSpoolerNative.PORT_DATA_1>();
+            var ptr = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                Marshal.StructureToPtr(portData, ptr, false);
+
+                var ok = PrintSpoolerNative.XcvDataW(
+                    hXcv,
+                    "AddPort",
+                    ptr,
+                    size,
+                    IntPtr.Zero,
+                    0,
+                    out _,
+                    out var status);
+
+                var error = Marshal.GetLastWin32Error();
+
+                if (ok && status == 0)
+                    SetStatus($"TEST: XcvData AddPort OK. Port '{portName}' created.", isError: false);
+                else
+                    SetStatus($"TEST: XcvData AddPort FAILED. Win32Error={error} (0x{error:X}), XcvStatus={status}", isError: true);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
+        }
+        finally
+        {
+            PrintSpoolerNative.ClosePrinter(hXcv);
+        }
+    }
+
+    private void buttonTestListPorts_Click(object? sender, EventArgs e)
+    {
+        PrintSpoolerNative.EnumPorts(null, 1, IntPtr.Zero, 0, out var needed, out _);
+        if (needed == 0)
+        {
+            SetStatus("TEST: EnumPorts returned 0 (no ports?).", isError: true);
+            return;
+        }
+
+        var buffer = Marshal.AllocHGlobal((int)needed);
+        try
+        {
+            if (!PrintSpoolerNative.EnumPorts(null, 1, buffer, needed, out _, out var count))
+            {
+                var error = Marshal.GetLastWin32Error();
+                SetStatus($"TEST: EnumPorts FAILED. Error={error} (0x{error:X})", isError: true);
+                return;
+            }
+
+            var names = new List<string>();
+            var ptrSize = IntPtr.Size;
+            for (var i = 0; i < count; i++)
+            {
+                var namePtr = Marshal.ReadIntPtr(buffer, i * ptrSize);
+                var name = Marshal.PtrToStringUni(namePtr);
+                if (!string.IsNullOrEmpty(name))
+                    names.Add(name!);
+            }
+
+            var hasOurPort = names.Any(n => n.Equals("IP_192.168.1.200", StringComparison.OrdinalIgnoreCase));
+            var preview = string.Join(", ", names.Take(5));
+            SetStatus($"TEST: {count} ports. Our port: {(hasOurPort ? "FOUND" : "NOT FOUND")}. First: {preview}", isError: !hasOurPort);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
         }
     }
 
